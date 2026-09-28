@@ -111,7 +111,7 @@ If you would like to expand either system further, let me know:
 * For Go, what is the approximate write load you are planning for (e.g., 10,000 or 100,000+ operations per second)?
 
 NEXT:
-[network ring buffers or tuning kernel parameters]()
+[network ring buffers or tuning kernel parameters](https://github.com/Logic-HQ/write-ahead-logging/wiki/Network-ring-buffers)
 
 
 
