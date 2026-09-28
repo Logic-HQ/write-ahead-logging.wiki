@@ -77,3 +77,41 @@ To refine this further:
 
 
 
+## 1. MySQL Configuration Adjusted for 64GB RAM
+For example our server has 64GB of RAM, this production configuration optimizes memory allocation to give MySQL maximum runway while leaving enough overhead for the Operating System and active connection buffers.
+
+[ini.conf](https://github.com/Logic-HQ/write-ahead-logging/blob/main/db_conf/ini.conf)
+
+------------------------------
+
+## 2. Custom Application Architecture (LSM-Tree Implementation)
+
+To eliminate the traditional database bottleneck of double-writing (writing a WAL and searching/updating a B-Tree structure on disk simultaneously), high-throughput engines use an LSM-Tree (Log-Structured Merge-Tree) approach.
+The chart below shows how data transitions through memory structures immediately, allowing you to decouple client responses from heavy disk writes:
+
+
+![lsm-memory-first-pipline](https://github.com/Logic-HQ/write-ahead-logging/blob/main/img/lsm-memory-first-pipline.png)
+
+
+## Ready-to-Use Go Engine Blueprint
+Go is an exceptional choice for this because its native channels act as highly optimized, thread-safe memory ring buffers.
+This runnable pattern handles high-speed write ingestion, buffers incoming payloads in memory, and writes them to disk in sequential chunks:
+
+[memory_ring_buffers.go](https://github.com/Logic-HQ/write-ahead-logging/blob/main/memory_ring_buffers.go)
+
+## Production Rules for the Custom App
+
+   1. Never use In-Place File Updates: If a value changes, append the new value to the log with a newer timestamp. Do not search through files to update old data.
+   2. Handle Storage Overhead with Compaction: As your memTable hits its capacity target (e.g., 512MB), spawn a background goroutine to snapshot it to an immutable file structure on disk, clear out old versions of matching keys, and cycle out old WAL log segments.
+
+If you would like to expand either system further, let me know:
+
+
+* For MySQL, are you running on a cloud provider like AWS EC2/RDS or on-premises hardware?
+* For Go, what is the approximate write load you are planning for (e.g., 10,000 or 100,000+ operations per second)?
+
+NEXT:
+[network ring buffers or tuning kernel parameters]()
+
+
+
