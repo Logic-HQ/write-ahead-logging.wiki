@@ -31,12 +31,12 @@ Here is a direct comparison of the pros and cons:
 * Reduced Disk I/O Bottlenecks: Modifying data pages happens in memory first. The database can delay flushing these large, scattered data blocks to disk, batching them for background processes.
 * Point-in-Time Recovery (PITR): By archiving WAL files alongside a periodic baseline backup, you can restore a database to its exact state at any specific microsecond in the past.
 
-## ⚠️ Cons
+## ⚠️ Cons (resolved through advanced solutions)
 
 * Double Writing: Every change must be written twice—first to the WAL and later to the actual database storage files.
 * Storage Overhead: WAL files can grow rapidly in write-heavy environments, requiring careful management, truncation, and log rotation to avoid running out of disk space.
 * Recovery Delay: If a database crashes after a long period without saving its main data files to disk (checkpointing), the system startup time will be delayed while it processes a massive log file.
 * Implementation Complexity: Designing a bulletproof WAL requires highly complex logic to handle edge cases like partial disk writes or corrupt log sectors during a crash.
 
-How to use several advanced architectural solutions to [mitigate double writing]() and storage overhead.
+How to use several advanced architectural solutions to [mitigate double writing](https://github.com/Logic-HQ/write-ahead-logging/wiki/Mitigate-double-writing) and storage overhead.
 
