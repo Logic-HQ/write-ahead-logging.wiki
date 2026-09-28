@@ -26,8 +26,7 @@ The primary tradeoff of using a Write-Ahead Log (WAL) is balancing maximum data 
 Here is a direct comparison of the pros and cons:
 
 <details>
-<summary><h2> 🏎️ Pros & ⚠️ Cons</h2></summary>
-<br>
+<summary><h3> 🏎️ Pros & ⚠️ Cons</h3></summary>
 
 ## 🏎️ Pros
 
