@@ -27,23 +27,22 @@ When scaling a system for massive write throughput, dealing with MySQL's standar
 Here is how you solve the double-writing and storage overhead problems across both systems.
 ------------------------------
 ## 1. The MySQL Solution (InnoDB)
-MySQL uses two types of double writing: the Redo Log (WAL) and the Doublewrite Buffer (DWB). In standard setups, MySQL writes your data three times: once to the Redo Log, once to the DWB (to prevent partial-page corruption), and once to the final tablespace. [1, 2, 3] 
+MySQL uses two types of double writing: the Redo Log (WAL) and the Doublewrite Buffer (DWB). In standard setups, MySQL writes your data three times: once to the Redo Log, once to the DWB (to prevent partial-page corruption), and once to the final tablespace.
 For high-throughput workloads, apply these structural configuration tweaks:
 ## Mitigate Double Writing
 
-* 
-* Leverage Hardware Atomic Writes: If your database runs on cloud environments with atomic write support (such as [[AWS RDS Optimized Writes](https://github.com/aws/aws-rds-odbc) and [instance-scheduler-on-aws](https://github.com/aws-solutions/instance-scheduler-on-aws) or physical Fusion-io NVMe drives), MySQL can safely turn off its Doublewrite Buffer. The hardware itself guarantees that a 16KB database page cannot be partially written, cutting your data-file write overhead roughly in half. 
+
+* Leverage Hardware Atomic Writes: If your database runs on cloud environments with atomic write support (such as [AWS RDS Optimized Writes](https://github.com/aws/aws-rds-odbc) and [instance-scheduler-on-aws](https://github.com/aws-solutions/instance-scheduler-on-aws) or physical Fusion-io NVMe drives), MySQL can safely turn off its Doublewrite Buffer. The hardware itself guarantees that a 16KB database page cannot be partially written, cutting your data-file write overhead roughly in half. 
 * Loosen the Flush Policy (Trade Safety for Speed): By default, MySQL flushes the log to disk on every single transaction commit (innodb_flush_log_at_trx_commit = 1).
 * Change this to 2. This tells MySQL to write logs to the OS cache every commit, but flush to physical disk only once per second. You achieve a massive boost in write throughput at the cost of losing up to 1 second of transactions only if the physical OS/hardware crashes (safe from a standard mysqld process crash).
 * Use O_DIRECT Bypass: Set innodb_flush_method = O_DIRECT. This completely bypasses the OS page cache for data file writes, eliminating double-caching in memory and freeing up CPU overhead during massive write spikes.
-* 
+
 
 ## Manage Storage Overhead
 
-* 
 * Drastically Increase Redo Capacity: If your WAL capacity is too small, MySQL forces aggressive checkpoints, slowing down your app. Set innodb_redo_log_capacity (MySQL 8.0.30+) or innodb_log_file_size to hold roughly 60 to 90 minutes of peak write traffic. This stretches out the duration between flushes, giving MySQL plenty of time to recycle log blocks smoothly.
-* Increase the Log Buffer: Set innodb_log_buffer_size to a higher value (e.g., 64MB or 128MB). This gives heavy transactions a massive chunk of RAM to store changes before MySQL has to write them out to disk. [9] 
-* 
+* Increase the Log Buffer: Set innodb_log_buffer_size to a higher value (e.g., 64MB or 128MB). This gives heavy transactions a massive chunk of RAM to store changes before MySQL has to write them out to disk.
+
 
 ------------------------------
 
@@ -51,33 +50,30 @@ For high-throughput workloads, apply these structural configuration tweaks:
 If you are building your own high-throughput application or streaming engine, you are not bound by relational constraints. You can completely sidestep traditional double writing by choosing data structures designed for memory-first ingestion.
 ## Mitigate Double Writing
 
-* 
+
 * Implement an LSM-Tree Architecture: Instead of using B-Trees (which update files in place and require a WAL), structure your application's storage like RocksDB or Apache Cassandra.
 * Incoming writes are written once to an append-only WAL, and immediately written to a MemTable (RAM).
    * When the MemTable fills up, it is sequentially dumped onto disk as an immutable SSTable file. There is no traditional "in-place update double-writing."
-* 
+
 
 ```
 [Incoming Write] ───┬───> Write 1: Append-Only WAL (Disk)
                     └───> Write 2: MemTable (RAM) ───[When Full]───> Immutable File (Disk)
 ```
 
-* 
 * Group Committing & Vectorized I/O: Rather than writing to the log on every network request, create a memory buffer queue. Let your worker threads gather writes over a short window (e.g., 5ms or 1,000 requests) and execute a single batch write using writev() system calls. This heavily reduces disk context switching.
-* 
+
 
 ## Manage Storage Overhead
 
-* 
 * Log Compaction (State Collapsing): If your custom application tracks rapid state updates (like tracking a user's changing GPS location or account balance), implement Log Compaction. Periodically run a background thread to look at old log files and merge records. If User A has 500 location updates in the log, erase the first 499 updates and only keep the last known position.
 * Log Ring Buffers (Fixed Ring Allocation): Instead of letting log files grow infinitely, allocate a fixed-size set of pre-allocated files on disk (e.g., ten 1GB files) forming a ring. Once File 10 fills up, the application wraps back around to overwrite File 1, provided the data from File 1 has already been cleanly indexed and consolidated into your application's permanent analytical files.
-* 
+
 
 To refine this further:
 
-* 
 * For MySQL, what is your current server memory size?
 * For your custom app, what type of data are you storing (e.g., time-series metrics, financial ledger events, or key-value states)?
-* 
+
 
 
