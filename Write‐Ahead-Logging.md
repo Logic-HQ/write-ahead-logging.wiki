@@ -44,5 +44,5 @@ Here is a direct comparison of the pros and cons:
 
 </details>
 
-How to use several advanced architectural solutions to [mitigate double writing](https://github.com/Logic-HQ/write-ahead-logging/wiki/Mitigate-double-writing) and storage overhead.
+How to use several advanced architectural solutions to [mitigate double writing](https://github.com/Logic-HQ/write-ahead-logging/wiki/Mitigate-double-writing-and-storage-overhead) and storage overhead.
 
