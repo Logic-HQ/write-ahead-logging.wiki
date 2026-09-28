@@ -70,7 +70,7 @@ Add this custom profile configuration to /etc/sysctl.conf and activate via
 sudo sysctl -p:
 ```
 
-[](ini)
+[sysctl.conf](https://github.com/Logic-HQ/write-ahead-logging/blob/main/etc/sysctl.conf)
 
 ------------------------------
 
@@ -79,7 +79,7 @@ sudo sysctl -p:
 To make sure your custom Go network layer respects your underlying GCP kernel adjustments, you must explicitly enable system keep-alives and disable Nagle’s Algorithm (TCP_NODELAY). Nagle's algorithm buffers tiny chunks of outbound data to make packets larger, which introduces latency spikes in high-throughput transactional apps. 
 Ensure your Go connection listeners explicitly modify incoming TCP connection settings:
 
-[](go)
+[handler_tcp.go](https://github.com/Logic-HQ/write-ahead-logging/blob/main/handler_tcp.go)
 
 If you are planning the production deployment, let me know:
 
@@ -89,5 +89,54 @@ If you are planning the production deployment, let me know:
 
 
 Next is to adjust the configuration to account for proxy headers or routing topologies.
+
+
+Since the traffic is entirely inside the same GCP VPC and passes through a Google Cloud Load Balancer, your configuration needs a highly specialized setup.
+For internal Layer 4 traffic, you should use GCP's Internal Passthrough Network Load Balancer (ILB). Unlike HTTP(S) proxy load balancers, the Passthrough ILB is not a proxy. It routes connections directly to your VM instances at the routing layer, preserving the original client IP and port without terminating the TCP session.
+This architectural setup requires specific network adjustments to handle maximum throughput without dropping packets.
+
+------------------------------
+
+## 1. The Internal Load Balancer (ILB) Infrastructure Trap
+
+Because the Passthrough ILB delivers the packet straight to your Virtual Machine with the Load Balancer's Virtual IP (VIP) as the destination address, your VM's Linux kernel must be explicitly prepared to accept this traffic.
+
+
+* Configure Symmetric Routing: GCP automatically sets up routing rules for metadata and network checks. However, when traffic volume spikes, the kernel might flag incoming ILB packets as asymmetric and drop them.
+* Enable IP Forwarding: When launching your Compute Engine instances, you must explicitly toggle canIpForward = true (Enable IP Forwarding) in the network interface configuration. This permits the VM to process packets that aren't strictly addressed to its internal primary private IP.
+
+
+------------------------------
+
+## 2. Linux Kernel Optimization (sysctl) for VPC Internal Traffic
+Since your clients are other internal microservices inside the same VPC network, you do not need to worry about internet congestion or packet loss over the public web. You can safely maximize buffer queues and optimize for high-speed local VPC peering.
+Add these custom optimizations to /etc/sysctl.conf on your Go and MySQL application servers, then apply them using 
+
+```
+sudo sysctl -p:
+```
+[sysctl_loop.conf](https://github.com/Logic-HQ/write-ahead-logging/blob/main/etc/sysctl_loop.conf)
+
+------------------------------
+
+## 3. Go Application Architecture: Health Checks & Connection Management
+
+GCP's Passthrough Load Balancer determines whether to send traffic to your instance based on a GCP Health Check. If your custom Go application freezes or blocks during a massive write spike, the health check will fail, and the load balancer will stop sending traffic to that node.
+To prevent this, you must isolate your health check server from your high-throughput data processing loop using a dedicated port.
+
+[health_checks.go](https://github.com/Logic-HQ/write-ahead-logging/blob/main/health_checks.go)
+
+## Production Checklist for ILB + Internal VPC Deployment
+
+
+* VPC Firewall Rules: Ensure you have an ingress firewall rule explicitly allowing the GCP Health Check IP ranges (35.191.0.0/16 and 130.211.0.0/22) to access your dedicated health check port (8080).
+* Keep-Alives: Because it's an internal passthrough load balancer, the 10-minute idle connection timeout is enforced by the VPC network itself. The Go code and kernel settings we configured in the previous step will successfully keep these internal connections alive.
+
+
+## Options:
+
+- connections open permanently to keep long-lived persistent TCP
+- connections periodically frequently connect, send data, and disconnect
+
 
 
