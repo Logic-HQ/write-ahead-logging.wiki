@@ -24,6 +24,11 @@ A Write-Ahead Log (WAL) is an append-only file where database systems record cha
 
 The primary tradeoff of using a Write-Ahead Log (WAL) is balancing maximum data safety against the cost of writing data twice.
 Here is a direct comparison of the pros and cons:
+
+<details>
+<summary><h2> 🏎️ Pros & ⚠️ Cons</h2></summary>
+<br>
+
 ## 🏎️ Pros
 
 * Fast Transaction Commits: Writing sequentially to the end of a log file is significantly faster than performing random disk writes across multiple database tables and indexes.
@@ -37,6 +42,8 @@ Here is a direct comparison of the pros and cons:
 * Storage Overhead: WAL files can grow rapidly in write-heavy environments, requiring careful management, truncation, and log rotation to avoid running out of disk space.
 * Recovery Delay: If a database crashes after a long period without saving its main data files to disk (checkpointing), the system startup time will be delayed while it processes a massive log file.
 * Implementation Complexity: Designing a bulletproof WAL requires highly complex logic to handle edge cases like partial disk writes or corrupt log sectors during a crash.
+
+</details>
 
 How to use several advanced architectural solutions to [mitigate double writing](https://github.com/Logic-HQ/write-ahead-logging/wiki/Mitigate-double-writing) and storage overhead.
 
